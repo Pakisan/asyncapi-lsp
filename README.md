@@ -7,30 +7,88 @@
 
 ## Server
 
-AsyncAPI specifications:
+A Kotlin language server ([lsp4j](https://github.com/eclipse-lsp4j/lsp4j) 1.0.0, LSP 3.18) for AsyncAPI documents and
+component files, in JSON and YAML.
 
-| version | status |
-|---------|--------|
-| 2.0.0   | ❌      |
-| 2.1.0   | ❌      |
-| 2.2.0   | ❌      |
-| 2.3.0   | ❌      |
-| 2.4.0   | ❌      |
-| 2.5.0   | ❌      |
-| 2.6.0   | ️🤔    |
-| 3.0.0   | ⚒️     |
+What it recognises:
 
+| file | example | validated against |
+|------|---------|-------------------|
+| AsyncAPI document | `asyncapi: 3.0.0` | 2.0.0-rc1, 2.0.0-rc2, 2.0.0 … 2.6.0, 3.0.0, 3.1.0 |
+| Component file | `x-asyncapi-channel: 3.0.0` | server, server-variable, channel, channel-message, channel-message-correlation-id, channel-message-trait, channel-operation, channel-operation-trait, channel-operation-reply, channel-operation-reply-address, channel-parameter (3.0.0, 3.1.0) |
+| Any other JSON/YAML | | not validated, but navigable when referenced |
+
+Schemas come from [spec-json-schemas](https://github.com/asyncapi/spec-json-schemas) `draft-07` and are bundled in the
+jar; nothing is fetched at runtime. The source commit is recorded in `server/src/main/resources/schemas/SOURCE`;
+refresh with `./gradlew syncSchemas -PspecJsonSchemas=/path/to/spec-json-schemas`.
+
+References (`$ref`) are resolved in the document, across files, from remote hosts and through mixed chains of those. On top
+of resolving, the server checks:
+
+- **format compatibility**: JSON → JSON ✅, YAML → YAML ✅, JSON → YAML ✅, YAML → JSON ❌ (a JSON document cannot inline YAML);
+- **kind compatibility**: a reference where a Server Object is expected must land on a Server Object, not a Channel Object;
+- **remote hosts**: fetched only from hosts you allow (`asyncapi.references.remote.allowedHosts`, or the quick fix).
 
 LSP features:
 
-| name                                                                                                                                   | description                         | status |
-|----------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------|--------|
-| [textDocument/codeAction](https://microsoft.github.io/language-server-protocol/specification/#textDocument_codeAction)                 | Quick-fixes for errors and warnings | 🤔     |
-| [textDocument/publishDiagnostics](https://microsoft.github.io/language-server-protocol/specification/#textDocument_publishDiagnostics) | Errors and warnings highlighting    | ✅️     |
-| [textDocument/completion](https://microsoft.github.io/language-server-protocol/specification/#textDocument_completion)                 | Code completion                     | ✅      |
-| [textDocument/hover](https://microsoft.github.io/language-server-protocol/specification#textDocument_hover)                            | Quick documentation                 | ✅      |
+| feature | behaviour |
+|---------|-----------|
+| [Diagnostics](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_publishDiagnostics) | Syntax errors, JSON Schema validation with exact ranges, spec rules (undefined parameters/variables, duplicate tags/ids, key names, `channel.servers`, operation channel/messages), `$ref` errors. Pull (`textDocument/diagnostic`) when the client supports it. |
+| [Completion](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_completion) | Keys and values from the spec JSON Schemas, snippets for required children, `asyncapi` and component versions, `$ref` values (local components of the expected kind, files, pointers into files), `{parameter}` names. |
+| [Hover](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_hover) | Docs of the key under the caret (schema description, type, required, deprecated, link to the spec); reference preview of a `$ref` target. |
+| [Signature help](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_signatureHelp) | Parameters and server variables inside `address`, `host`, `pathname`, `url`. |
+| [Go to definition](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_definition) | `$ref` to the final target (local, file, remote, mixed chains); `{parameter}` to its declaration; v2 security requirement to its scheme. |
+| [Go to declaration](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_declaration) | `$ref` to its first hop, to step through chains. |
+| [Go to type definition](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_typeDefinition) | Message → payload/headers, operation → channel/messages, channel → messages; any key → its JSON Schema (read-only `asyncapi-schema:` document). |
+| [Find references](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_references) | Every `$ref` to an object, across the workspace. |
+| [Find implementations](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_implementation) | Channel → operations using it, message → operations sending/receiving it, trait → objects applying it. |
+| [Highlight](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_documentHighlight) | References to the same target, `{parameter}` occurrences. |
+| [Document symbols](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_documentSymbol) | Outline of info/servers/channels/operations/components. |
+| [Workspace symbols](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#workspace_symbol) | Servers, channels, operations, messages and components of every indexed file. |
+| [Semantic tokens](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_semanticTokens) | Spec keys, extensions, user-named map keys, `$ref`s, `{parameters}`, deprecated keys; full, delta and range. |
+| [Formatting](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_formatting) | JSON reprinted from the tree (optional spec-order key sorting), YAML re-indented keeping comments; range and on-type (`}` `]`) formatting. |
+| [Rename](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_rename) | Components, servers, channels, operations, messages and `{parameters}`, rewriting every `$ref` in the workspace; file renames rewrite relative `$ref`s (`workspace/willRenameFiles`). |
+| [Folding](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_foldingRange) | Objects, arrays, multi-line scalars, comment blocks, with collapsed text. |
+| [Smart select](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_selectionRange) | Scalar → property → object → … . |
+| [Code actions](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_codeAction) | Add missing property, did-you-mean / remove unknown property, change version, create missing local `$ref` target, allow/deny remote host, convert YAML reference to JSON; inline `$ref`, extract to `components`, extract to a component file; convert JSON ↔ YAML, sort keys. |
+| [Code lens](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_codeLens) | "N references" and "N operations" above components. |
+| [Type hierarchy](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_prepareTypeHierarchy) | Messages/operations and the traits they apply. |
+| [Inlay hints](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_inlayHint) | What a `$ref` points to, server variable defaults, inherited `contentType`. |
+| [Document links](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocument_documentLink) | `$ref` files (with position) and remote documents, URL fields. |
+| [Virtual documents](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#workspace_textDocumentContent) | Remote `$ref` targets (`asyncapi-remote:`) and bundled JSON Schemas (`asyncapi-schema:`); `asyncapi/remoteContent` for clients before LSP 3.18. |
 
-Editors to support:
-- [Visual Studio Code](https://code.visualstudio.com)
-- [Zed](https://zed.dev)
-- [Sublime Text](https://www.sublimetext.com)
+### Build and run
+
+```bash
+cd server && ./gradlew build shadowJar   # -> server/build/libs/asyncapi-lsp-server.jar
+```
+
+```bash
+java -jar server/build/libs/asyncapi-lsp-server.jar              # stdio, what editors use
+java -jar server/build/libs/asyncapi-lsp-server.jar --port 5007  # TCP on localhost, for debugging
+```
+
+Logs go to stderr (`-Dasyncapi.lsp.log.level=debug` for more). Tests include the
+[AsyncAPI TCK](https://github.com/asyncapi/tck) and the specification's examples when checked out next to this repository
+(`-Dasyncapi.tck=…`, `-Dasyncapi.spec=…`).
+
+### Settings (`asyncapi` section)
+
+| key | default | meaning |
+|-----|---------|---------|
+| `validate.enable` | `true` | validate documents |
+| `validate.delay` | `250` | ms to wait after an edit |
+| `references.remote.allowedHosts` / `deniedHosts` | `[]` | hosts remote `$ref`s may / may not be fetched from (`*` = all) |
+| `inlayHints.referenceTargets` / `serverVariables` / `contentTypes` | `true` | inlay hint kinds |
+| `codeLens.enable` | `true` | reference and operation counts |
+| `format.sortKeys` | `false` | sort JSON keys in spec order when formatting |
+| `workspace.scan` / `workspace.maxFiles` | `true` / `5000` | workspace indexing |
+
+## Editors
+
+- [Visual Studio Code](https://code.visualstudio.com) (`vscode-extension`): starts `java -jar` over stdio. `npm install && npm run copy-server && npm run compile`,
+  then run the extension. Settings: `asyncapi.java.home`, `asyncapi.server.path`, `asyncapi.server.vmArgs`,
+  `asyncapi.server.port` (attach to a `--port` server), `asyncapi.trace.server`, plus the server settings above.
+- [Zed](https://zed.dev) (`zed-extension`): JSON and YAML. Runs `java -jar asyncapi-lsp-server.jar` from the extension's
+  directory, or what `lsp.asyncapi-language-server.binary` says; server settings go in `lsp.asyncapi-language-server.settings`.
+- Any LSP client: run the jar over stdio.

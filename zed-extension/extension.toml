@@ -1,6 +1,6 @@
 id = "asyncapi"
 name = "AsyncAPI"
-description = "AsyncAPI support"
+description = "AsyncAPI 2.x/3.x support: validation, completion, $ref navigation, refactorings"
 version = "1.0.0-SNAPSHOT"
 schema_version = 1
 authors = ["Pavel Bodiachevskii <pavelbodyachevskiy@gmail.com>"]
@@ -8,11 +8,8 @@ repository = "https://github.com/Pakisan/asyncapi-lsp/tree/master/zed-extension"
 
 [language_servers.asyncapi-language-server]
 name = "AsyncAPI LSP"
-language = "JSON"
+languages = ["JSON", "YAML"]
 
 [language_servers.asyncapi-language-server.language_ids]
 "JSON" = "json"
-
-#[grammars.html]
-#repository = "https://github.com/tree-sitter/tree-sitter-html"
-#commit = "bfa075d83c6b97cd48440b3829ab8d24a2319809"
+"YAML" = "yaml"

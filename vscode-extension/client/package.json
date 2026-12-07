@@ -7,7 +7,7 @@
   "publisher": "vscode",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Microsoft/vscode-extension-samples"
+    "url": "https://github.com/Pakisan/asyncapi-lsp"
   },
   "engines": {
     "vscode": "^1.75.0"

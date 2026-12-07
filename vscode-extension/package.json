@@ -1,17 +1,23 @@
 {
-  "name": "lsp-sample",
-  "description": "A language server example",
-  "author": "Microsoft Corporation",
+  "name": "asyncapi-lsp",
+  "description": "AsyncAPI 2.x/3.x language support: validation, completion, $ref navigation, refactorings",
+  "author": "Pavel Bodiachevskii",
   "license": "MIT",
   "version": "1.0.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Microsoft/vscode-extension-samples"
+    "url": "https://github.com/Pakisan/asyncapi-lsp"
   },
-  "publisher": "vscode-samples",
-  "categories": [],
+  "publisher": "asyncapi",
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
   "keywords": [
-    "multi-root ready"
+    "asyncapi",
+    "lsp",
+    "yaml",
+    "json"
   ],
   "engines": {
     "vscode": "^1.75.0"
@@ -19,29 +25,118 @@
   "activationEvents": [
     "onLanguage:json",
     "onLanguage:yaml",
-    "onLanguage:plaintext"
+    "workspaceContains:**/*asyncapi*.{json,yaml,yml}"
   ],
   "main": "./client/out/extension",
   "contributes": {
     "configuration": {
       "type": "object",
-      "title": "Configuration",
+      "title": "AsyncAPI",
       "properties": {
-        "serverPort": {
+        "asyncapi.java.home": {
+          "type": "string",
+          "default": "",
+          "description": "JDK/JRE (21+) used to run the server. Defaults to JAVA_HOME, then `java` on PATH."
+        },
+        "asyncapi.server.path": {
+          "type": "string",
+          "default": "",
+          "description": "Path to asyncapi-lsp-server.jar. Defaults to the jar bundled with the extension."
+        },
+        "asyncapi.server.vmArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra JVM arguments, e.g. -Xmx512m."
+        },
+        "asyncapi.server.port": {
           "type": "number",
-          "default": 5005,
-          "description": "Port for lsp server"
+          "default": 0,
+          "description": "Debugging: connect to a server started with `--port <n>` instead of launching one."
+        },
+        "asyncapi.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Traces the communication with the server."
+        },
+        "asyncapi.validate.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Validate AsyncAPI documents and component files."
+        },
+        "asyncapi.validate.delay": {
+          "type": "number",
+          "default": 250,
+          "description": "Milliseconds to wait after an edit before validating."
+        },
+        "asyncapi.references.remote.allowedHosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Hosts remote $refs may be fetched from. `*` allows every host."
+        },
+        "asyncapi.references.remote.deniedHosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Hosts remote $refs are never fetched from."
+        },
+        "asyncapi.inlayHints.referenceTargets": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show what a $ref points to."
+        },
+        "asyncapi.inlayHints.serverVariables": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show server variable defaults inside host and pathname."
+        },
+        "asyncapi.inlayHints.contentTypes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the content type a message inherits from defaultContentType."
+        },
+        "asyncapi.codeLens.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show reference and operation counts above components."
+        },
+        "asyncapi.format.sortKeys": {
+          "type": "boolean",
+          "default": false,
+          "description": "Sort keys in specification order when formatting JSON."
+        },
+        "asyncapi.workspace.scan": {
+          "type": "boolean",
+          "default": true,
+          "description": "Index the workspace for references, rename and workspace symbols."
+        },
+        "asyncapi.workspace.maxFiles": {
+          "type": "number",
+          "default": 5000,
+          "description": "Maximum number of files to index."
         }
       }
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run copy-server && npm run compile",
+    "copy-server": "node -e \"const fs=require('fs');fs.mkdirSync('server',{recursive:true});fs.copyFileSync('../server/build/libs/asyncapi-lsp-server.jar','server/asyncapi-lsp-server.jar')\"",
     "compile": "tsc -b",
     "watch": "tsc -b -w",
     "lint": "eslint",
-    "postinstall": "cd client && npm install && cd ..",
-    "test": "sh ./scripts/e2e.sh"
+    "postinstall": "cd client && npm install && cd .."
   },
   "devDependencies": {
     "@eslint/js": "^9.13.0",
@@ -52,5 +147,6 @@
     "mocha": "^10.3.0",
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.26.0"
-  }
+  },
+  "displayName": "AsyncAPI"
 }
