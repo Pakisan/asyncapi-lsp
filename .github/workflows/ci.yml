@@ -1,0 +1,62 @@
+# Builds and tests every part of the repository on each push and pull request.
+name: ci
+
+on:
+  push:
+    branches: [master, "release/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew build shadowJar
+        working-directory: server
+      - name: Smoke test over stdio
+        run: python3 .github/scripts/lsp-smoke.py server/build/libs/asyncapi-lsp-server.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-jar
+          path: server/build/libs/asyncapi-lsp-server.jar
+          if-no-files-found: error
+
+  vscode-extension:
+    needs: server
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: vscode-extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-jar
+          path: server/build/libs
+      - run: npm ci
+      - run: npx tsc -b
+      # vscode:prepublish copies ../server/build/libs/asyncapi-lsp-server.jar into the extension.
+      - run: npx --yes @vscode/vsce package
+
+  zed-extension:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: zed-extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip2
+      - run: cargo build --target wasm32-wasip2 --release
