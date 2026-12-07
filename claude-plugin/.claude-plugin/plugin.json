@@ -8,7 +8,7 @@
   },
   "homepage": "https://github.com/Pakisan/asyncapi-lsp/blob/master/docs/clients/claude-code.md",
   "repository": "https://github.com/Pakisan/asyncapi-lsp",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": [
     "asyncapi",
     "lsp",

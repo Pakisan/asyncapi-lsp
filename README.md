@@ -123,4 +123,4 @@ Logs go to stderr (`-Dasyncapi.lsp.log.level=debug` for more). Tests include the
 
 ## License
 
-[MIT](LICENSE)
+[Apache-2.0](LICENSE)

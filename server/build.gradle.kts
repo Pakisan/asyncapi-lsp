@@ -132,7 +132,7 @@ jreleaser {
         description.set("AsyncAPI 2.x/3.x language server")
         longDescription.set("A language server for AsyncAPI documents and component files in JSON and YAML: validation, completion, \$ref navigation, refactorings.")
         authors.set(listOf("Pavel Bodiachevskii"))
-        license.set("MIT")
+        license.set("Apache-2.0")
         inceptionYear.set("2025")
         links {
             homepage.set("https://github.com/Pakisan/asyncapi-lsp")

@@ -2,7 +2,7 @@
   "name": "asyncapi-lsp",
   "description": "AsyncAPI 2.x/3.x language support: validation, completion, $ref navigation, refactorings",
   "author": "Pavel Bodiachevskii",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "version": "1.0.0",
   "repository": {
     "type": "git",

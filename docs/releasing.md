@@ -145,7 +145,7 @@ changes. To publish one ([Zed: publishing extensions](https://zed.dev/docs/exten
 
 4. `pnpm sort-extensions`, commit, and open a pull request (one extension per pull request).
 
-Zed checks that the extension directory itself contains a license file: `zed-extension/LICENSE` (MIT) is there for
+Zed checks that the extension directory itself contains a license file: `zed-extension/LICENSE` (Apache-2.0) is there for
 that reason.
 
 ## 6. Claude Code plugin
