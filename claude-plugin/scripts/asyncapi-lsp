@@ -1,0 +1,53 @@
+#!/bin/sh
+# Starts the AsyncAPI language server over stdio for Claude Code.
+#
+# The jar is, in order:
+#   1. $ASYNCAPI_LSP_JAR, when set;
+#   2. asyncapi-lsp-server-<version>.jar in $ASYNCAPI_LSP_HOME (the plugin's data directory), downloaded once from
+#      https://github.com/Pakisan/asyncapi-lsp/releases and checked against the release's checksums_sha256.txt.
+# Java 21+ is $JAVA_HOME/bin/java, else `java` on PATH. Everything this script prints goes to stderr: stdout is the protocol.
+set -eu
+
+VERSION="1.0.0-rc.1"
+REPOSITORY="${ASYNCAPI_LSP_DOWNLOAD_URL:-https://github.com/Pakisan/asyncapi-lsp/releases/download/v$VERSION}"
+JAR_NAME="asyncapi-lsp-server-$VERSION.jar"
+
+fail() { echo "asyncapi-lsp: $*" >&2; exit 1; }
+
+if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+  JAVA="$JAVA_HOME/bin/java"
+else
+  JAVA="$(command -v java || true)"
+fi
+[ -n "$JAVA" ] || fail "Java 21+ was not found: install it, or set JAVA_HOME"
+
+if [ -n "${ASYNCAPI_LSP_JAR:-}" ]; then
+  [ -f "$ASYNCAPI_LSP_JAR" ] || fail "ASYNCAPI_LSP_JAR=$ASYNCAPI_LSP_JAR does not exist"
+  exec "$JAVA" ${ASYNCAPI_LSP_VM_ARGS:-} -jar "$ASYNCAPI_LSP_JAR"
+fi
+
+HOME_DIR="${ASYNCAPI_LSP_HOME:-${CLAUDE_PLUGIN_DATA:-${XDG_CACHE_HOME:-$HOME/.cache}/asyncapi-lsp}}"
+JAR="$HOME_DIR/$JAR_NAME"
+
+if [ ! -f "$JAR" ]; then
+  mkdir -p "$HOME_DIR"
+  TMP="$(mktemp -d "$HOME_DIR/download.XXXXXX")"
+  trap 'rm -rf "$TMP"' EXIT
+  download() {
+    if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"
+    elif command -v wget >/dev/null 2>&1; then wget -q -O "$2" "$1"
+    else fail "neither curl nor wget is available to download $JAR_NAME"; fi
+  }
+  echo "asyncapi-lsp: downloading $JAR_NAME" >&2
+  download "$REPOSITORY/$JAR_NAME" "$TMP/$JAR_NAME" || fail "could not download $REPOSITORY/$JAR_NAME"
+  download "$REPOSITORY/checksums_sha256.txt" "$TMP/checksums_sha256.txt" || fail "could not download the release checksums"
+  EXPECTED="$(awk -v name="$JAR_NAME" '$2 == name || $2 == "*" name { print $1 }' "$TMP/checksums_sha256.txt")"
+  if command -v sha256sum >/dev/null 2>&1; then ACTUAL="$(sha256sum "$TMP/$JAR_NAME" | awk '{ print $1 }')"
+  else ACTUAL="$(shasum -a 256 "$TMP/$JAR_NAME" | awk '{ print $1 }')"; fi
+  [ -n "$EXPECTED" ] && [ "$EXPECTED" = "$ACTUAL" ] || fail "checksum mismatch for $JAR_NAME (expected '$EXPECTED', got '$ACTUAL')"
+  mv "$TMP/$JAR_NAME" "$JAR"
+  rm -rf "$TMP"
+  trap - EXIT
+fi
+
+exec "$JAVA" ${ASYNCAPI_LSP_VM_ARGS:-} -jar "$JAR"

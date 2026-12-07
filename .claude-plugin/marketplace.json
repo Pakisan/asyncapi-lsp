@@ -1,0 +1,14 @@
+{
+  "name": "asyncapi-lsp",
+  "description": "AsyncAPI language server for Claude Code",
+  "owner": {
+    "name": "Pavel Bodiachevskii"
+  },
+  "plugins": [
+    {
+      "name": "asyncapi-lsp",
+      "source": "./claude-plugin",
+      "description": "AsyncAPI 2.x/3.x code intelligence: diagnostics, navigation and references for AsyncAPI JSON and YAML files"
+    }
+  ]
+}
