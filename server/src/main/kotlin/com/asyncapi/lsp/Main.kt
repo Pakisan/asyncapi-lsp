@@ -15,9 +15,14 @@ private val log = LogManager.getLogger("com.asyncapi.lsp.Main")
  * Starts the server.
  *
  * - no arguments / `--stdio`: speak LSP over stdin/stdout (what editors use);
- * - `--port <n>`: listen on localhost:n and serve every connection (handy for debugging from an IDE).
+ * - `--port <n>`: listen on localhost:n and serve every connection (handy for debugging from an IDE);
+ * - `--version`: print the version and exit.
  */
 fun main(args: Array<String>) {
+    if ("--version" in args) {
+        println("asyncapi-lsp-server " + (AsyncAPILanguageServer::class.java.`package`?.implementationVersion ?: "development build"))
+        return
+    }
     val port = args.indexOf("--port").takeIf { it >= 0 }?.let { args.getOrNull(it + 1)?.toIntOrNull() }
     if (port != null) tcp(port) else stdio()
 }

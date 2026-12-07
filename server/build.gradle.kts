@@ -1,11 +1,16 @@
+import org.jreleaser.model.Active
+import org.jreleaser.model.Signing
+
 plugins {
     kotlin("jvm") version "2.4.0"
     id("application")
     id("com.gradleup.shadow") version "9.6.1"
+    id("org.jreleaser") version "1.27.0"
 }
 
 group = "com.asyncapi.lsp"
-version = "1.0.0-SNAPSHOT"
+// The version being built and released. -Pasyncapi.lsp.version=<version> builds another one.
+version = providers.gradleProperty("asyncapi.lsp.version").getOrElse("1.0.0-rc.1")
 
 repositories {
     mavenCentral()
@@ -16,7 +21,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 
     // JSON / YAML
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.18.1")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.18.12")
     implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.18.1")
     implementation("org.snakeyaml:snakeyaml-engine:2.9")
 
@@ -24,8 +29,8 @@ dependencies {
     implementation("com.networknt:json-schema-validator:1.5.9")
 
     // Logging (to stderr - stdout is the LSP channel)
-    implementation("org.apache.logging.log4j:log4j-api:2.23.1")
-    implementation("org.apache.logging.log4j:log4j-core:2.23.1")
+    implementation("org.apache.logging.log4j:log4j-api:2.25.5")
+    implementation("org.apache.logging.log4j:log4j-core:2.25.5")
     implementation("org.apache.logging.log4j:log4j-slf4j2-impl:2.23.1")
 
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
@@ -58,6 +63,8 @@ tasks.shadowJar {
     archiveClassifier.set("")
     archiveVersion.set("")
     mergeServiceFiles()
+    // Read back by `--version`.
+    manifest { attributes("Implementation-Title" to "asyncapi-lsp-server", "Implementation-Version" to project.version) }
 }
 
 /**
@@ -90,4 +97,91 @@ tasks.register("syncSchemas") {
             "asyncapi/spec-json-schemas@$commit (draft-07)\n"
         )
     }
+}
+
+// ---- the release: JReleaser publishes the server jar and the VS Code extension to GitHub releases ----
+//
+// The same configuration runs from a developer's machine and from .github/workflows/release.yml; see docs/releasing.md.
+// Nothing secret lives here: the GitHub token and the PGP key come from the environment (JRELEASER_GITHUB_TOKEN,
+// JRELEASER_GPG_PUBLIC_KEY, JRELEASER_GPG_SECRET_KEY, JRELEASER_GPG_PASSPHRASE) or from ~/.jreleaser/config.toml.
+
+/** The VS Code extension, when `vsce package` has been run in ../vscode-extension: named after its package.json version. */
+val vsix = providers.fileContents(rootProject.layout.projectDirectory.file("../vscode-extension/package.json")).asText.map { json ->
+    val extensionVersion = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1) ?: "unknown"
+    file("../vscode-extension/asyncapi-lsp-$extensionVersion.vsix")
+}
+
+/** What a release uploads, under the names it is published with: asyncapi-lsp-server-<version>.jar and the VSIX, if built. */
+val releaseArtifacts by tasks.registering(Sync::class) {
+    group = "release"
+    description = "Collects the versioned server jar and the VS Code extension into build/release for JReleaser."
+    val version = project.version.toString()
+    inputs.property("version", version)
+    from(tasks.shadowJar) { rename { "asyncapi-lsp-server-$version.jar" } }
+    from(vsix.map { if (it.isFile) listOf(it) else emptyList() })
+    into(layout.buildDirectory.dir("release"))
+}
+
+jreleaser {
+    gitRootSearch.set(true)
+    // -Pasyncapi.lsp.dryrun=true: every step runs, nothing is created, uploaded or pushed.
+    dryrun.set(providers.gradleProperty("asyncapi.lsp.dryrun").map { it.toBoolean() }.orElse(false))
+
+    project {
+        name.set("asyncapi-lsp")
+        description.set("AsyncAPI 2.x/3.x language server")
+        longDescription.set("A language server for AsyncAPI documents and component files in JSON and YAML: validation, completion, \$ref navigation, refactorings.")
+        authors.set(listOf("Pavel Bodiachevskii"))
+        license.set("MIT")
+        inceptionYear.set("2025")
+        links {
+            homepage.set("https://github.com/Pakisan/asyncapi-lsp")
+            bugTracker.set("https://github.com/Pakisan/asyncapi-lsp/issues")
+        }
+    }
+
+    // A platform-neutral jar that runs on the user's Java 21, and the VSIX: uploaded as they are, no archive or runtime image.
+    files {
+        glob {
+            pattern.set(layout.buildDirectory.dir("release").get().asFile.absolutePath + "/*.{jar,vsix}")
+        }
+    }
+
+    // One checksums_sha256.txt for everything uploaded.
+    checksum {
+        name.set("checksums.txt") // written as checksums_sha256.txt
+        individual.set(false)
+        files.set(true)
+        algorithm("SHA-256")
+    }
+
+    // Armored PGP signatures (.asc) for every file and the checksums, only when a passphrase is in the environment.
+    // CI hands the key over in memory; on a developer's machine the local gpg (and its agent) signs.
+    signing {
+        active.set(if (providers.environmentVariable("JRELEASER_GPG_PASSPHRASE").isPresent) Active.ALWAYS else Active.NEVER)
+        armored.set(true)
+        mode.set(if (providers.environmentVariable("JRELEASER_GPG_SECRET_KEY").isPresent) Signing.Mode.MEMORY else Signing.Mode.COMMAND)
+    }
+
+    release {
+        github {
+            repoOwner.set("Pakisan")
+            name.set("asyncapi-lsp")
+            tagName.set("v{{projectVersion}}")
+            releaseName.set("{{projectVersion}}")
+            // 1.2.3-rc.1, 1.2.3-eap.1, 1.2.3-beta.1 ... are published as pre-releases.
+            prerelease { pattern.set(".*-(alpha|beta|eap|rc)\\.\\d+") }
+            changelog {
+                formatted.set(Active.ALWAYS)
+                preset.set("conventional-commits")
+                links.set(true)
+            }
+        }
+    }
+}
+
+tasks.matching { it.name.startsWith("jreleaser") && it.name != "jreleaserInit" }.configureEach {
+    dependsOn(releaseArtifacts)
+    // A release talks to GitHub: it is never up to date, whatever the files on disk say.
+    outputs.upToDateWhen { false }
 }
