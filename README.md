@@ -5,6 +5,28 @@
 
 # AsyncAPI LSP(Language Server Protocol)
 
+## Install
+
+The server is a Java 21 jar (`asyncapi-lsp-server-<version>.jar` on the
+[GitHub releases](https://github.com/Pakisan/asyncapi-lsp/releases), with SHA-256 checksums and PGP signatures:
+[verifying downloads](docs/verifying-downloads.md)). Pick your client:
+
+| client | how | guide |
+|--------|-----|-------|
+| Visual Studio Code | extension (jar bundled) | [docs/clients/vscode.md](docs/clients/vscode.md) |
+| Cursor | the VS Code extension, from a VSIX or Open VSX | [docs/clients/cursor.md](docs/clients/cursor.md) |
+| Qoder | the VS Code extension, from a VSIX | [docs/clients/qoder.md](docs/clients/qoder.md) |
+| Zed | extension (downloads the jar), or extension + manual config | [docs/clients/zed.md](docs/clients/zed.md) |
+| Sublime Text | LSP package, custom client | [docs/clients/sublime-text.md](docs/clients/sublime-text.md) |
+| Claude Code | plugin from this repository's marketplace | [docs/clients/claude-code.md](docs/clients/claude-code.md) |
+| JetBrains Air / Junie | not supported by those agents; alternatives | [docs/clients/jetbrains-ai.md](docs/clients/jetbrains-ai.md) |
+| JetBrains IDEs | the AsyncAPI plugin from the JetBrains Marketplace | |
+| Any other LSP client | `java -jar asyncapi-lsp-server-<version>.jar` over stdio | |
+
+Claude Code, in one step: `/plugin install asyncapi-lsp --marketplace Pakisan/asyncapi-lsp`.
+
+For contributors: [Building](docs/building.md) · [Development](docs/development.md) · [Releasing](docs/releasing.md).
+
 ## Server
 
 A Kotlin language server ([lsp4j](https://github.com/eclipse-lsp4j/lsp4j) 1.0.0, LSP 3.18) for AsyncAPI documents and
@@ -63,9 +85,12 @@ LSP features:
 cd server && ./gradlew build shadowJar   # -> server/build/libs/asyncapi-lsp-server.jar
 ```
 
+More in [docs/building.md](docs/building.md).
+
 ```bash
 java -jar server/build/libs/asyncapi-lsp-server.jar              # stdio, what editors use
 java -jar server/build/libs/asyncapi-lsp-server.jar --port 5007  # TCP on localhost, for debugging
+java -jar server/build/libs/asyncapi-lsp-server.jar --version
 ```
 
 Logs go to stderr (`-Dasyncapi.lsp.log.level=debug` for more). Tests include the
@@ -89,6 +114,13 @@ Logs go to stderr (`-Dasyncapi.lsp.log.level=debug` for more). Tests include the
 - [Visual Studio Code](https://code.visualstudio.com) (`vscode-extension`): starts `java -jar` over stdio. `npm install && npm run copy-server && npm run compile`,
   then run the extension. Settings: `asyncapi.java.home`, `asyncapi.server.path`, `asyncapi.server.vmArgs`,
   `asyncapi.server.port` (attach to a `--port` server), `asyncapi.trace.server`, plus the server settings above.
-- [Zed](https://zed.dev) (`zed-extension`): JSON and YAML. Runs `java -jar asyncapi-lsp-server.jar` from the extension's
-  directory, or what `lsp.asyncapi-language-server.binary` says; server settings go in `lsp.asyncapi-language-server.settings`.
-- Any LSP client: run the jar over stdio.
+- [Zed](https://zed.dev) (`zed-extension`): JSON and YAML. Downloads `asyncapi-lsp-server-<version>.jar` from the GitHub
+  releases and runs it with `java -jar`, or runs what `lsp.asyncapi-language-server.binary` says; server settings go in
+  `lsp.asyncapi-language-server.settings`.
+- [Claude Code](https://code.claude.com) (`claude-plugin`, marketplace in `.claude-plugin/`): see
+  [docs/clients/claude-code.md](docs/clients/claude-code.md).
+- Any LSP client: run the jar over stdio. See the [Install](#install) table.
+
+## License
+
+[MIT](LICENSE)
