@@ -1,0 +1,14 @@
+{
+  "asyncapi": {
+    "command": "${CLAUDE_PLUGIN_ROOT}/scripts/asyncapi-lsp",
+    "extensionToLanguage": {
+      ".json": "json",
+      ".yaml": "yaml",
+      ".yml": "yaml"
+    },
+    "env": {
+      "ASYNCAPI_LSP_HOME": "${CLAUDE_PLUGIN_DATA}"
+    },
+    "startupTimeout": 120000
+  }
+}

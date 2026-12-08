@@ -1,0 +1,136 @@
+# Releases the language server with JReleaser: builds and tests the jar and the VS Code extension, then publishes both to
+# a GitHub release of this repository with SHA-256 checksums and PGP signatures. The same release can be cut from a
+# developer's machine; docs/releasing.md describes both.
+#
+# Secrets (names only; values never live in the repository):
+#   JRELEASER_GITHUB_TOKEN    a token with contents: read/write on this repository
+#   JRELEASER_GPG_PUBLIC_KEY  the release PGP key, armored
+#   JRELEASER_GPG_SECRET_KEY
+#   JRELEASER_GPG_PASSPHRASE
+#   VSCE_PAT                  optional: publishes the extension to the Visual Studio Marketplace
+#   OVSX_PAT                  optional: publishes the extension to Open VSX (Cursor, Qoder, VSCodium, ...)
+# Variables:
+#   VSCE_TRUSTED_PUBLISHING   optional, "true": publish to the Marketplace with Trusted Publishing (OIDC) instead of VSCE_PAT
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Server version to release, e.g. 1.0.0-rc.1 or 1.0.0 (tagged v<version>)"
+        type: string
+        required: true
+      dryrun:
+        description: Run every step without publishing anything
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|eap|rc)\.[0-9]+)?$' ||
+            { echo "::error::$VERSION is not 1.2.3 or 1.2.3-rc.N"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew build shadowJar -Pasyncapi.lsp.version="${{ inputs.version }}"
+        working-directory: server
+      - name: Smoke test over stdio
+        run: |
+          java -jar server/build/libs/asyncapi-lsp-server.jar --version | grep -F "${{ inputs.version }}"
+          python3 .github/scripts/lsp-smoke.py server/build/libs/asyncapi-lsp-server.jar
+      - name: Package the VS Code extension
+        working-directory: vscode-extension
+        run: |
+          npm ci
+          npx tsc -b
+          npx --yes @vscode/vsce package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            server/build/libs/asyncapi-lsp-server.jar
+            vscode-extension/*.vsix
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # JReleaser reads the tags and history to resolve the release
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      # The jar tested above is the one released: shadowJar is not run again.
+      - name: Release
+        working-directory: server
+        env:
+          JRELEASER_GITHUB_TOKEN: ${{ secrets.JRELEASER_GITHUB_TOKEN }}
+          JRELEASER_GPG_PUBLIC_KEY: ${{ secrets.JRELEASER_GPG_PUBLIC_KEY }}
+          JRELEASER_GPG_SECRET_KEY: ${{ secrets.JRELEASER_GPG_SECRET_KEY }}
+          JRELEASER_GPG_PASSPHRASE: ${{ secrets.JRELEASER_GPG_PASSPHRASE }}
+        run: >-
+          ./gradlew jreleaserFullRelease -x shadowJar
+          -Pasyncapi.lsp.version="${{ inputs.version }}" -Pasyncapi.lsp.dryrun="${{ inputs.dryrun }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jreleaser
+          path: |
+            server/build/jreleaser/trace.log
+            server/build/jreleaser/output.properties
+            server/build/jreleaser/release/CHANGELOG.md
+
+  # The extension's own stores. Each step runs only when its credential is configured, and never on a dry run.
+  publish-extension:
+    needs: [build, release]
+    if: ${{ !inputs.dryrun }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # Trusted Publishing to the Visual Studio Marketplace
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      VSCE_TRUSTED_PUBLISHING: ${{ vars.VSCE_TRUSTED_PUBLISHING }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Pre-release flag
+        run: |
+          case "$VERSION" in *-*) echo "PRE_RELEASE=--pre-release" >>"$GITHUB_ENV" ;; *) echo "PRE_RELEASE=" >>"$GITHUB_ENV" ;; esac
+      - name: Visual Studio Marketplace (Trusted Publishing)
+        if: env.VSCE_TRUSTED_PUBLISHING == 'true'
+        run: npx --yes @vscode/vsce publish --oidc $PRE_RELEASE --packagePath vscode-extension/*.vsix
+      - name: Visual Studio Marketplace (token)
+        if: env.VSCE_TRUSTED_PUBLISHING != 'true' && env.VSCE_PAT != ''
+        run: npx --yes @vscode/vsce publish -p "$VSCE_PAT" $PRE_RELEASE --packagePath vscode-extension/*.vsix
+      - name: Open VSX
+        if: env.OVSX_PAT != ''
+        run: npx --yes ovsx publish vscode-extension/*.vsix -p "$OVSX_PAT" $PRE_RELEASE

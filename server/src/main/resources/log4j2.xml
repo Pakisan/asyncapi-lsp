@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- stdout is the LSP transport: every log line must go to stderr. -->
 <Configuration>
     <Appenders>
-        <Console name="Console">
+        <Console name="Stderr" target="SYSTEM_ERR">
             <PatternLayout pattern="%d{HH:mm:ss.SSS} [%t] %-5level %logger{36} - %msg%n"/>
         </Console>
     </Appenders>
     <Loggers>
-        <Root level="all">
-            <AppenderRef ref="Console"/>
+        <!-- Bundled schemas use keywords networknt does not know (e.g. a misplaced pattern); harmless. -->
+        <Logger name="com.networknt.schema.UnknownKeywordFactory" level="error"/>
+        <Root level="${sys:asyncapi.lsp.log.level:-info}">
+            <AppenderRef ref="Stderr"/>
         </Root>
     </Loggers>
 </Configuration>
