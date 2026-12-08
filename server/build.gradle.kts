@@ -171,10 +171,9 @@ jreleaser {
             releaseName.set("{{projectVersion}}")
             // 1.2.3-rc.1, 1.2.3-eap.1, 1.2.3-beta.1 ... are published as pre-releases.
             prerelease { pattern.set(".*-(alpha|beta|eap|rc)\\.\\d+") }
+            // The release text is written by hand on GitHub (draft: docs/release-notes/), not generated from commits.
             changelog {
-                formatted.set(Active.ALWAYS)
-                preset.set("conventional-commits")
-                links.set(true)
+                enabled.set(false)
             }
         }
     }

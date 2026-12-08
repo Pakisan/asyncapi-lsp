@@ -12,8 +12,9 @@ tagged `v<version>`:
 
 [JReleaser](https://jreleaser.org) does the work, configured in `server/build.gradle.kts`. The same configuration runs
 from a developer's machine and from the `release` GitHub Actions workflow. Versions with `-alpha.N`, `-beta.N`,
-`-eap.N` or `-rc.N` are published as GitHub pre-releases. The release notes come from the commits since the previous
-tag, grouped by [Conventional Commits](https://www.conventionalcommits.org) type.
+`-eap.N` or `-rc.N` are published as GitHub pre-releases. JReleaser does not generate release notes (its changelog is
+disabled in `server/build.gradle.kts`): it creates the release with an empty body, and the notes are written by hand on
+GitHub afterwards, see [Release notes and changelog](#release-notes-and-changelog).
 
 The Zed extension and the Claude Code plugin download the jar from these releases, so publish the GitHub release first.
 
@@ -28,6 +29,21 @@ Bump the version everywhere it is written, and commit:
 | `zed-extension/extension.toml` and `zed-extension/Cargo.toml` | `version` |
 | `claude-plugin/.claude-plugin/plugin.json` | `version` |
 | `claude-plugin/scripts/asyncapi-lsp` | `VERSION=`: the server release the plugin downloads |
+
+## Release notes and changelog
+
+Two texts describe a release, both written by hand:
+
+- **[`CHANGELOG.md`](../CHANGELOG.md)**, in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. During
+  development, entries go under `## [Unreleased]`, written for users, not copied from commits. Before a release, move
+  them into a new `## [<version>] - <YYYY-MM-DD>` section (the day the release is cut), and update the comparison links
+  at the bottom (`[Unreleased]` compares `v<version>...HEAD`; the new version links to the previous tag, or to
+  `releases/tag/v<version>` for the first one).
+- **The GitHub release text**: a short, user-facing summary (highlights, install links, how to verify downloads, known
+  limitations, a link to the changelog section). Draft it in `docs/release-notes/<version>.md`, in the repository, so it is
+  reviewed with the rest. JReleaser creates the release with an empty body; paste the draft into it on GitHub (the
+  release's **Edit** button) once the release exists. The draft's links are absolute and point at the `v<version>` tag,
+  because relative links do not work in a release.
 
 ## 2. A release PGP key (once)
 
@@ -75,7 +91,7 @@ cd server
 ```
 
 Add `-Pasyncapi.lsp.version=<version>` to every command to release a version other than the default. A dry run still
-needs `JRELEASER_GITHUB_TOKEN` to be set, but any value will do. Output (changelog, checksums, signatures, `trace.log`)
+needs `JRELEASER_GITHUB_TOKEN` to be set, but any value will do. Output (checksums, signatures, `trace.log`)
 is under `server/build/jreleaser/`.
 
 ## 3b. Release from GitHub Actions
@@ -157,8 +173,11 @@ launcher downloads `asyncapi-lsp-server-<VERSION>.jar` from the matching GitHub 
 ## Checklist
 
 1. Versions bumped (step 1), changes merged.
-2. `release` workflow with `dryrun` on: green, changelog looks right.
-3. `release` workflow with `dryrun` off.
-4. Check the GitHub release: jar, VSIX, `checksums_sha256.txt`, `.asc` files; run the
+2. `CHANGELOG.md` updated: `[Unreleased]` entries moved under the new version and date, comparison links fixed.
+3. Release notes drafted in `docs/release-notes/<version>.md`.
+4. `release` workflow with `dryrun` on: green.
+5. `release` workflow with `dryrun` off.
+6. Check the GitHub release: jar, VSIX, `checksums_sha256.txt`, `.asc` files; run the
    [verification](verifying-downloads.md) steps once.
-5. Zed extension pull request, if `zed-extension/` changed.
+7. Paste the release notes draft into the GitHub release, which JReleaser created with an empty body.
+8. Zed extension pull request, if `zed-extension/` changed.

@@ -73,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # the changelog reads the history since the previous tag
+          fetch-depth: 0 # JReleaser reads the tags and history to resolve the release
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
