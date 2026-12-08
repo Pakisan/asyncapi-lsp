@@ -1,9 +1,14 @@
-[![AsyncAPI Logo](./assets/logo.png)](https://www.asyncapi.com)
-
-<h4 align="left">Building the future of event-driven architectures</h4>
-<h6 align="left">We're on a mission to standardize message-based communication and increase interoperability of the different systems out there.</h6>
-
 # AsyncAPI LSP(Language Server Protocol)
+
+A language server for [AsyncAPI](https://www.asyncapi.com) documents: validation, completion and `$ref` navigation in
+your editor.
+
+## More from the same author
+
+- **[AsyncAPI plugin for JetBrains IDEs](https://plugins.jetbrains.com/plugin/15673-asyncapi)**: an AsyncAPI studio
+  inside IntelliJ IDEA, WebStorm, PyCharm, GoLand and the other JetBrains IDEs. This server has feature parity with it.
+- **[Kurkik](https://github.com/Pakisan/kurkik-app)**: catches drift between your AsyncAPI documents and the brokers that
+  actually run (Kafka, Pulsar, Amazon SNS and SQS). It exports what it finds as AsyncAPI, compares, and proposes the fix.
 
 ## Install
 
