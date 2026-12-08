@@ -5,10 +5,15 @@ your editor.
 
 ## More from the same author
 
-- **[AsyncAPI plugin for JetBrains IDEs](https://plugins.jetbrains.com/plugin/15673-asyncapi)**: an AsyncAPI studio
-  inside IntelliJ IDEA, WebStorm, PyCharm, GoLand and the other JetBrains IDEs. This server has feature parity with it.
-- **[Kurkik](https://github.com/Pakisan/kurkik-app)**: catches drift between your AsyncAPI documents and the brokers that
-  actually run (Kafka, Pulsar, Amazon SNS and SQS). It exports what it finds as AsyncAPI, compares, and proposes the fix.
+- **[AsyncAPI plugin for JetBrains IDEs](https://plugins.jetbrains.com/plugin/15673-asyncapi)**: an AsyncAPI studio in
+  IntelliJ IDEA, WebStorm, PyCharm, GoLand and the other JetBrains IDEs. This server has feature parity with its editor
+  support. Beyond that, the plugin previews what a live **Kafka**, **Pulsar**, **Amazon SNS** or **Amazon SQS**
+  connection holds and exports it as AsyncAPI, and it integrates with **Spring Messaging**: it discovers message
+  handlers, listeners and senders in your code and exports them as AsyncAPI documents.
+- **[Kurkik](https://github.com/Pakisan/kurkik-app)**: catches API drift before your consumers do. It reads your
+  on-premise or cloud brokers (**Kafka**, **Pulsar**, **Amazon SNS** and **SQS**), writes what it finds as AsyncAPI, and
+  proposes the fix. Browse brokers in a terminal UI (ACLs, schemas, consumer groups, Pulsar sinks and sources), diff an
+  AsyncAPI document against what actually runs, and sync one document to dev, staging and prod with a plan you approve.
 
 ## Install
 
